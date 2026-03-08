@@ -1,0 +1,35 @@
+apiVersion: networking.istio.io/v1
+kind: Gateway
+metadata:
+  name: kateway-proxy
+  namespace: kateway
+spec:
+  selector:
+    istio: ingressgateway
+  servers:
+    - port:
+        number: 443
+        name: https
+        protocol: HTTPS
+      tls:
+        mode: SIMPLE
+        credentialName: kateway-proxy-tls
+      hosts:
+        - "*"
+---
+apiVersion: networking.istio.io/v1
+kind: VirtualService
+metadata:
+  name: kateway-proxy
+  namespace: kateway
+spec:
+  hosts:
+    - "*"
+  gateways:
+    - kateway-proxy
+  http:
+    - route:
+        - destination:
+            host: kateway-proxy.kateway.svc.cluster.local
+            port:
+              number: 6443

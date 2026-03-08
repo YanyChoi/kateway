@@ -1,0 +1,12 @@
+controlPlane:
+  listen: "0.0.0.0:8443"
+  grpcListen: "0.0.0.0:8444"
+  tls:
+    cert: /tmp/kateway/tls/server.crt
+    key: /tmp/kateway/tls/server.key
+  auth:
+    tokenLifetime: 12h
+    signingKey: /tmp/kateway/keys/signing.key
+  storage:
+    driver: sqlite
+    dsn: "sqlite:kateway.db?mode=rwc"

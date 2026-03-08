@@ -1,0 +1,101 @@
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: kateway
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: kateway-proxy
+  namespace: kateway
+---
+# Grant the proxy full read access to the K8s API so it can forward requests
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: kateway-proxy
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: cluster-admin
+subjects:
+  - kind: ServiceAccount
+    name: kateway-proxy
+    namespace: kateway
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: kateway-proxy-config
+  namespace: kateway
+stringData:
+  JOIN_TOKEN: "gMTjWHR0kcKt_wS-UoLOnbdswcNeOGE_KFF3LpZ4sTE"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kateway-proxy
+  namespace: kateway
+  labels:
+    app: kateway-proxy
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: kateway-proxy
+  template:
+    metadata:
+      labels:
+        app: kateway-proxy
+    spec:
+      serviceAccountName: kateway-proxy
+      containers:
+        - name: proxy
+          image: kateway-proxy:dev
+          imagePullPolicy: Never
+          ports:
+            - containerPort: 6443
+              name: proxy
+          env:
+            - name: CONTROL_PLANE_ADDR
+              value: "http://host.internal:8444"
+            - name: CLUSTER_NAME
+              value: "orbstack"
+            - name: UPSTREAM_URL
+              value: "https://kubernetes.default.svc"
+            - name: LISTEN_ADDR
+              value: "0.0.0.0:6443"
+            - name: JOIN_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: kateway-proxy-config
+                  key: JOIN_TOKEN
+            - name: RUST_LOG
+              value: "info"
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: 6443
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 6443
+            initialDelaySeconds: 10
+            periodSeconds: 30
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: kateway-proxy
+  namespace: kateway
+spec:
+  selector:
+    app: kateway-proxy
+  ports:
+    - port: 6443
+      targetPort: 6443
+      name: proxy
+  type: ClusterIP
