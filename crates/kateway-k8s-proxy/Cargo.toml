@@ -1,0 +1,38 @@
+[package]
+name = "kateway-k8s-proxy"
+version.workspace = true
+edition.workspace = true
+
+[[bin]]
+name = "kateway-proxy"
+path = "src/main.rs"
+
+[dependencies]
+tokio.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+anyhow.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+
+kateway-auth = { path = "../kateway-auth" }
+kateway-rbac = { path = "../kateway-rbac" }
+kateway-config = { path = "../kateway-config" }
+kateway-proto = { path = "../kateway-proto" }
+
+tonic = "0.12"
+tokio-stream = "0.1"
+hyper = { version = "1", features = ["full"] }
+hyper-util = { version = "0.1", features = ["tokio", "client-legacy", "http1", "http2"] }
+http-body-util = "0.1"
+rustls = { version = "0.23", default-features = false, features = ["ring", "std"] }
+rustls-native-certs = "0.8"
+tokio-rustls = "0.26"
+webpki-roots = "0.26"
+clap = { version = "4", features = ["derive", "env"] }
+chrono = { version = "0.4", features = ["serde"] }
+base64 = "0.22"
+hyper-rustls = { version = "0.27", features = ["http1", "http2"] }
+rustls-pemfile = "2"
+uuid = { version = "1", features = ["v4"] }
+futures-util = "0.3"
