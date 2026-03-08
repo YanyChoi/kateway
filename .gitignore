@@ -1,0 +1,11 @@
+/target
+*.db
+*.db-shm
+*.db-wal
+
+# Web UI
+web/node_modules/
+web/dist/
+
+# Dev config secrets
+/tmp/

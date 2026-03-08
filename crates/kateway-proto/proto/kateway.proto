@@ -1,0 +1,147 @@
+syntax = "proto3";
+
+package kateway;
+
+// Policy sync and heartbeat service between control plane and K8s proxies.
+//
+// Flow:
+//   1. Proxy starts up with a join_token from its config
+//   2. Proxy calls Join() to authenticate — gets back the signing public key
+//   3. Proxy calls SyncPolicies() — server-streaming RPC that sends an initial
+//      full policy snapshot, then incremental updates whenever roles change
+//   4. Proxy calls Heartbeat() periodically (e.g. every 30s)
+//   5. Proxy calls SubmitAuditLogs() to ship buffered audit entries
+//
+// The proxy is NOT ready to serve kubectl traffic until it has completed
+// Join + received the first PolicyUpdate from SyncPolicies.
+
+service ProxyService {
+  // Proxy authenticates to the control plane with its join token.
+  // Must be called before SyncPolicies or SubmitAuditLogs.
+  // Returns the signing public key so the proxy can validate user tokens.
+  rpc Join(JoinRequest) returns (JoinResponse);
+
+  // Server-streaming RPC that pushes policy updates to the proxy.
+  // First message is a full snapshot; subsequent messages are sent when
+  // roles/policies change (triggered by policy_version bump).
+  // The proxy should reconnect if the stream breaks.
+  rpc SyncPolicies(PolicySyncRequest) returns (stream PolicyUpdate);
+
+  // Proxy sends periodic heartbeats reporting its health.
+  // Control plane uses these to track proxy status (healthy/unhealthy/unknown).
+  rpc Heartbeat(HeartbeatRequest) returns (HeartbeatResponse);
+
+  // Proxy ships audit log batches to the control plane.
+  // Entries are JSON-serialized audit events.
+  rpc SubmitAuditLogs(AuditLogBatch) returns (AuditLogResponse);
+}
+
+// ──────────────────────────────────────────────
+// Join
+// ──────────────────────────────────────────────
+
+message JoinRequest {
+  // The join token generated when the cluster was registered.
+  // Hashed server-side for comparison.
+  string join_token = 1;
+
+  // Unique proxy instance ID (e.g. pod name or UUID).
+  // Multiple replicas behind a load balancer have different proxy_ids.
+  string proxy_id = 2;
+
+  // The cluster name this proxy serves.
+  // Must match a registered cluster in the control plane.
+  string cluster_name = 3;
+}
+
+message JoinResponse {
+  bool accepted = 1;
+  string message = 2;
+
+  // Ed25519 public key for verifying user access tokens (raw 32 bytes).
+  // Returned on successful join so the proxy can start validating tokens
+  // immediately, before the first SyncPolicies update arrives.
+  bytes signing_public_key = 3;
+
+  // Current policy version. The proxy should use this as the starting
+  // version when calling SyncPolicies.
+  uint64 policy_version = 4;
+}
+
+// ──────────────────────────────────────────────
+// Policy Sync
+// ──────────────────────────────────────────────
+
+message PolicySyncRequest {
+  string proxy_id = 1;
+
+  // Last known policy version. Send 0 for initial sync (full snapshot).
+  // The server will only send updates with version > this value.
+  uint64 policy_version = 2;
+}
+
+message PolicyUpdate {
+  // Monotonically increasing version number.
+  uint64 version = 1;
+
+  // Ed25519 public key for token verification (raw 32 bytes).
+  // Included in every update in case it rotates.
+  bytes signing_public_key = 2;
+
+  // All role definitions. Each entry is a JSON-serialized Role object:
+  //   { "name": "developer",
+  //     "max_session_duration_secs": 14400,
+  //     "cluster_policies": [...],
+  //     "server_policies": [...] }
+  //
+  // The proxy uses these to evaluate RBAC for incoming requests.
+  // User tokens contain role names in claims.roles — the proxy looks up
+  // the corresponding role definitions from this list.
+  //
+  // Always a full snapshot (all roles), not incremental diffs.
+  repeated bytes roles = 3;
+}
+
+// ──────────────────────────────────────────────
+// Heartbeat
+// ──────────────────────────────────────────────
+
+message HeartbeatRequest {
+  string proxy_id = 1;
+  string cluster_name = 2;
+
+  // Policy version the proxy is currently enforcing.
+  uint64 policy_version = 3;
+
+  // Number of active kubectl connections being proxied.
+  uint64 active_connections = 4;
+}
+
+message HeartbeatResponse {
+  bool acknowledged = 1;
+}
+
+// ──────────────────────────────────────────────
+// Audit Logs
+// ──────────────────────────────────────────────
+
+message AuditLogBatch {
+  string proxy_id = 1;
+
+  // JSON-serialized audit entries. Each entry contains:
+  //   { "timestamp": "...",
+  //     "user_id": "...",
+  //     "roles": ["..."],
+  //     "cluster": "...",
+  //     "method": "GET",
+  //     "path": "/api/v1/namespaces/default/pods",
+  //     "resource": "pods",
+  //     "namespace": "default",
+  //     "verb": "list",
+  //     "response_code": 200 }
+  repeated bytes entries = 2;
+}
+
+message AuditLogResponse {
+  uint64 accepted_count = 1;
+}

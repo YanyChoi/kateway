@@ -1,0 +1,14 @@
+[settings]
+experimental = true
+
+[tools]
+rust = "latest"
+protoc = "latest"
+
+[env]
+PROTOC = "{{env.HOME}}/.local/share/mise/installs/protoc/34.0/bin/protoc"
+
+[env._]
+source = [
+    ".envrc",
+]
