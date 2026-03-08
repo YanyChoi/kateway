@@ -10,6 +10,7 @@ pub use proxies::*;
 
 use anyhow::{Context, Result};
 use kateway_config::control_plane::StorageConfig;
+use rand::Rng;
 use tracing::info;
 
 // Use SQLite as the default database for development.
@@ -43,7 +44,14 @@ pub async fn ensure_bootstrap_admin(pool: &DbPool) -> Result<()> {
         return Ok(());
     }
 
-    info!("creating bootstrap admin user (admin / admin)");
+    // Generate a random password for the bootstrap admin
+    let password: String = rand::thread_rng()
+        .sample_iter(&rand::distributions::Alphanumeric)
+        .take(24)
+        .map(char::from)
+        .collect();
+
+    info!("creating bootstrap admin user (admin@kateway.local / {password}) — save this password, it will not be shown again");
 
     // Create admin role if it doesn't exist
     sqlx::query(
@@ -53,7 +61,7 @@ pub async fn ensure_bootstrap_admin(pool: &DbPool) -> Result<()> {
     .await?;
 
     // Create admin user
-    let password_hash = users::hash_password("admin")?;
+    let password_hash = users::hash_password(&password)?;
     let id = uuid::Uuid::new_v4().to_string();
     sqlx::query(
         "INSERT INTO users (id, name, email, password, created_at, updated_at) VALUES (?, 'admin', 'admin@kateway.local', ?, datetime('now'), datetime('now'))"
@@ -68,7 +76,7 @@ pub async fn ensure_bootstrap_admin(pool: &DbPool) -> Result<()> {
         .execute(pool)
         .await?;
 
-    info!("bootstrap admin created — change the password immediately");
+    info!("bootstrap admin created");
     Ok(())
 }
 

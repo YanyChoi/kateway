@@ -284,7 +284,7 @@ controlPlane:
     #   clientSecret: ${OIDC_CLIENT_SECRET}
   storage:
     driver: postgresql
-    dsn: postgres://kateway:secret@db:5432/kateway
+    dsn: postgres://kateway:${DB_PASSWORD}@db:5432/kateway
   # Clusters and servers are managed dynamically via Web UI / REST API.
   # No static cluster definitions — the database is the source of truth.
   aws:

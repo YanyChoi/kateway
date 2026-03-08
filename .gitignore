@@ -9,3 +9,11 @@ web/dist/
 
 # Dev config secrets
 /tmp/
+
+# Credentials & keys
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.jks

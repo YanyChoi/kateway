@@ -30,7 +30,7 @@ metadata:
   name: kateway-proxy-config
   namespace: kateway
 stringData:
-  JOIN_TOKEN: "gMTjWHR0kcKt_wS-UoLOnbdswcNeOGE_KFF3LpZ4sTE"
+  JOIN_TOKEN: "REPLACE_ME"  # Generate with: openssl rand -base64 32
 ---
 apiVersion: apps/v1
 kind: Deployment
